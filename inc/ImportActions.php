@@ -41,6 +41,7 @@ class ImportActions {
 	 * have the old menu ID from the export site.
 	 *
 	 * @since 3.4.0 Made sure `$widget` is an array.
+	 * @since 3.4.2 Made sure the new menu ID is an integer.
 	 *
 	 * @param array $widget The widget settings array.
 	 */
@@ -59,10 +60,11 @@ class ImportActions {
 		// Get import data, with new menu IDs.
 		$ocdi                = OneClickDemoImport::get_instance();
 		$content_import_data = $ocdi->importer->get_importer_data();
-		$term_ids            = $content_import_data['mapping']['term_id'];
+		$term_ids            = ( isset( $content_import_data['mapping']['term_id'] ) && is_array( $content_import_data['mapping']['term_id'] ) ) ? $content_import_data['mapping']['term_id'] : [];
+		$new_menu_id         = isset( $term_ids[ $widget['nav_menu'] ] ) ? $term_ids[ $widget['nav_menu'] ] : 0;
 
-		// Set the new menu ID for the widget.
-		$widget['nav_menu'] = $term_ids[ $widget['nav_menu'] ];
+		// Set the new menu ID for the widget. A menu ID is always an integer.
+		$widget['nav_menu'] = is_scalar( $new_menu_id ) ? (int) $new_menu_id : 0;
 
 		return $widget;
 	}

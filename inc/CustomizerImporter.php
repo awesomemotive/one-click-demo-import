@@ -55,6 +55,8 @@ class CustomizerImporter {
 	 * Update: WP core customize_save actions were removed, because of some errors.
 	 *
 	 * @since 1.1.1
+	 * @since 3.4.2 Only import the allowed options, theme mods and values.
+	 *
 	 * @param string $import_file_path Path to the import file.
 	 * @return void|WP_Error
 	 */
@@ -71,7 +73,7 @@ class CustomizerImporter {
 				'missing_cutomizer_import_file',
 				sprintf( /* translators: %s - file path */
 					esc_html__( 'Error: The customizer import file is missing! File path: %s', 'one-click-demo-import' ),
-					$import_file_path
+					esc_html( Helpers::get_path_for_log( $import_file_path ) )
 				)
 			);
 		}
@@ -84,10 +86,12 @@ class CustomizerImporter {
 			return $raw;
 		}
 
-		$data = unserialize( $raw , array( 'allowed_classes' => false ) );
+		// The customizer export is made of scalars and arrays. Plain `stdClass` objects are used by
+		// WordPress itself (for example in the `header_image_data` theme mod), so they are allowed.
+		$data = unserialize( $raw, array( 'allowed_classes' => array( 'stdClass' ) ) );
 
 		// Data checks.
-		if ( ! is_array( $data ) && ( ! isset( $data['template'] ) || ! isset( $data['mods'] ) ) ) {
+		if ( ! is_array( $data ) || ! isset( $data['template'] ) ) {
 			return new \WP_Error(
 				'customizer_import_data_error',
 				esc_html__( 'Error: The customizer import file is not in a correct format. Please make sure to use the correct customizer import file.', 'one-click-demo-import' )
@@ -100,19 +104,23 @@ class CustomizerImporter {
 			);
 		}
 
+		$skipped = array();
+		$mods    = isset( $data['mods'] ) ? self::get_importable_theme_mods( $data['mods'], $skipped ) : array();
+		$options = isset( $data['options'] ) ? self::get_importable_options( $data['options'], $skipped ) : array();
+
 		// Import images.
 		if ( Helpers::apply_filters( 'ocdi/customizer_import_images', true ) ) {
-			$data['mods'] = self::import_customizer_images( $data['mods'] );
+			$mods = self::import_customizer_images( $mods );
 		}
 
 		// Import custom options.
-		if ( isset( $data['options'] ) ) {
+		if ( ! empty( $options ) ) {
 			// Require modified customizer options class.
 			if ( ! class_exists( '\WP_Customize_Setting' ) ) {
 				require_once ABSPATH . 'wp-includes/class-wp-customize-setting.php';
 			}
 
-			foreach ( $data['options'] as $option_key => $option_value ) {
+			foreach ( $options as $option_key => $option_value ) {
 				$option = new CustomizerOption( $wp_customize, $option_key, array(
 					'default'    => '',
 					'type'       => 'option',
@@ -131,7 +139,7 @@ class CustomizerImporter {
 		}
 
 		// Loop through the mods and save the mods.
-		foreach ( $data['mods'] as $key => $val ) {
+		foreach ( $mods as $key => $val ) {
 			if ( $use_wp_customize_save_hooks ) {
 				do_action( 'customize_save_' . $key, $wp_customize );
 			}
@@ -142,6 +150,108 @@ class CustomizerImporter {
 		if ( $use_wp_customize_save_hooks ) {
 			do_action( 'customize_save_after', $wp_customize );
 		}
+
+		self::log_skipped_settings( $skipped );
+	}
+
+	/**
+	 * Get the theme mods from the import file, that are allowed to be imported.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @param mixed $mods    The theme mods from the import file.
+	 * @param array $skipped The names of the skipped settings are added to this array.
+	 *
+	 * @return array
+	 */
+	private static function get_importable_theme_mods( $mods, &$skipped ) {
+		if ( ! is_array( $mods ) ) {
+			return array();
+		}
+
+		// Values holding objects (other than `stdClass`) are never imported.
+		$mods = ImportGuard::remove_values_with_disallowed_objects( $mods, $skipped );
+
+		foreach ( $mods as $key => $val ) {
+			if ( ImportGuard::is_theme_mod_importable( $key, $val ) ) {
+				// A post ID is always an integer.
+				if ( 'custom_css_post_id' === (string) $key ) {
+					$mods[ $key ] = (int) $val;
+				}
+
+				continue;
+			}
+
+			unset( $mods[ $key ] );
+
+			// The post ID in the import file belongs to the site the demo was exported from.
+			// Remove the pointer, so that WordPress looks the "Additional CSS" post of this theme up again.
+			if ( 'custom_css_post_id' === (string) $key ) {
+				remove_theme_mod( 'custom_css_post_id' );
+
+				continue;
+			}
+
+			$skipped[] = $key;
+		}
+
+		return $mods;
+	}
+
+	/**
+	 * Get the options from the import file, that are allowed to be imported.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @param mixed $options The options from the import file.
+	 * @param array $skipped The names of the skipped settings are added to this array.
+	 *
+	 * @return array
+	 */
+	private static function get_importable_options( $options, &$skipped ) {
+		if ( ! is_array( $options ) ) {
+			return array();
+		}
+
+		// Values holding objects (other than `stdClass`) are never imported.
+		$options = ImportGuard::remove_values_with_disallowed_objects( $options, $skipped );
+
+		foreach ( $options as $option_key => $option_value ) {
+			if ( ! ImportGuard::is_option_importable( $option_key, $option_value ) ) {
+				$skipped[] = $option_key;
+				unset( $options[ $option_key ] );
+			}
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Write the names of the settings that were not imported to the log file.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @param array $skipped The names of the skipped settings.
+	 */
+	private static function log_skipped_settings( $skipped ) {
+		if ( empty( $skipped ) ) {
+			return;
+		}
+
+		$names = array();
+
+		foreach ( array_unique( array_map( 'strval', $skipped ) ) as $name ) {
+			$names[] = sanitize_text_field( substr( $name, 0, 100 ) );
+		}
+
+		Helpers::append_to_file(
+			sprintf( /* translators: %s - list of setting names */
+				esc_html__( 'These settings were not imported, because they are not allowed in a customizer import file: %s', 'one-click-demo-import' ),
+				esc_html( implode( ', ', $names ) )
+			),
+			OneClickDemoImport::get_instance()->get_log_file_path(),
+			esc_html__( 'Importing customizer settings', 'one-click-demo-import' )
+		);
 	}
 
 	/**
