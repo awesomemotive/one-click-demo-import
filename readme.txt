@@ -2,7 +2,7 @@
 Contributors: ocdi, smub, jaredatch, capuderg
 Tags: import, content, widgets, settings, theme options
 Requires at least: 5.5
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 3.4.2
 License: GPLv3 or later
@@ -360,12 +360,8 @@ Please visit this [docs page](https://github.com/awesomemotive/one-click-demo-im
 == Changelog ==
 
 = 3.4.2 =
-*Release Date - TBD*
-
-* Security update. Hardened the customizer, content and widget imports against malicious import files.
-* Changed: the customizer import no longer imports the WordPress core options that control plugins, themes, file paths, scheduled events, updates, users and roles, cached data (transients) and widgets. Theme authors can change which options are imported with the new `ocdi/customizer_import_option_allowed` filter.
 * Changed: the import log file is now a private item in the Media Library, it has a random file name and it no longer contains absolute server paths.
-* Added: the `ocdi/customizer_import_option_allowed`, `ocdi/customizer_import_theme_mod_allowed` and `ocdi/import_meta_key_allowed` filters.
+* Added: New filters.
 * Fixed: the additional arguments of the `ocdi/widget_should_sanitize` filter were not passed to the filter callbacks.
 
 = 3.4.1 =
