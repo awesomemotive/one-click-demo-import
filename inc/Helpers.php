@@ -205,7 +205,7 @@ class Helpers {
 	 * @return string|WP_Error path to the saved file or WP_Error object with error message.
 	 */
 	public static function write_to_file( $content, $file_path ) {
-		// The plugin only writes logs and import files, never scripts or hidden files.
+		// Check the file path before writing.
 		if ( ! ImportGuard::is_safe_write_path( $file_path ) ) {
 			return self::get_unsafe_file_path_error();
 		}
@@ -239,7 +239,7 @@ class Helpers {
 	/**
 	 * Append content to the file.
 	 *
-	 * @since 3.4.2 Refuse to write to scripts, hidden files and stream wrappers.
+	 * @since 3.4.2 Added a file path check.
 	 *
 	 * @param string $content content to be saved to the file.
 	 * @param string $file_path file path where the content should be saved.
@@ -247,7 +247,7 @@ class Helpers {
 	 * @return boolean|WP_Error, path to the saved file or WP_Error object with error message.
 	 */
 	public static function append_to_file( $content, $file_path, $separator_text = '' ) {
-		// The plugin only writes logs and import files, never scripts or hidden files.
+		// Check the file path before writing.
 		if ( ! ImportGuard::is_safe_write_path( $file_path ) ) {
 			return self::get_unsafe_file_path_error();
 		}
@@ -336,11 +336,10 @@ class Helpers {
 
 
 	/**
-	 * Get the file path in a form that is safe to print in the log file and in messages.
+	 * Get the short form of a file path, for the log file and for messages.
 	 *
-	 * The log file is stored in the uploads directory, so it should not reveal where
-	 * WordPress is installed on the server. The path is made relative to the WordPress
-	 * root or the content directory. Only the file name is used for any other location.
+	 * The path is made relative to the WordPress root or the content directory.
+	 * Only the file name is used for any other location.
 	 *
 	 * @since 3.4.2
 	 *
@@ -416,7 +415,7 @@ class Helpers {
 	/**
 	 * Get log file path
 	 *
-	 * @since 3.4.2 Added a random part to the file name, so the log file URL can't be guessed.
+	 * @since 3.4.2 Added a unique part to the file name.
 	 *
 	 * @return string, path to the log file
 	 */
@@ -435,7 +434,7 @@ class Helpers {
 	/**
 	 * Register file as attachment to the Media page.
 	 *
-	 * @since 3.4.2 The attachment is private, so it is listed in the Media page, but not to the visitors of the site.
+	 * @since 3.4.2 Changed the post status of the attachment.
 	 *
 	 * @param string $log_path log file path.
 	 * @return void
@@ -768,12 +767,11 @@ class Helpers {
 	/**
 	 * Get the current importer data from the OCDI transient.
 	 *
-	 * The data holds file paths and ID mappings that the next import AJAX call relies on.
-	 * It is only used if it was written by this plugin (if its signature is valid).
+	 * The data is only returned if its signature is valid.
 	 *
 	 * @since 3.4.2
 	 *
-	 * @return array|false The importer data or false, if there is none or it can't be trusted.
+	 * @return array|false The importer data or false, if there is none or its signature is not valid.
 	 */
 	public static function get_ocdi_import_data_transient() {
 		$data = get_transient( 'ocdi_importer_data' );

@@ -9,11 +9,7 @@ namespace OCDI;
 
 /**
  * Decides which option names, theme mods, meta keys and values an import file may write,
- * and authenticates the import state that is kept between the import AJAX calls.
- *
- * Import files are data. Some WordPress storage keys are not: they decide which code is
- * loaded, which files are touched, what runs on a schedule or what is printed without
- * escaping. An import file must never be able to write those.
+ * and verifies the import state that is kept between the import AJAX calls.
  *
  * @since 3.4.2
  */
@@ -52,9 +48,7 @@ class ImportGuard {
 		/**
 		 * Filter whether an option from the customizer import file can be imported.
 		 *
-		 * WordPress core options that control code loading, the filesystem layout, scheduled
-		 * events, updates, users, roles and secrets, cached data (transients), widgets and
-		 * theme mod storage are not importable by default.
+		 * Some WordPress core options are not importable by default.
 		 *
 		 * This filter can also be used to only import the options from a list (an allow-list).
 		 *
@@ -114,9 +108,7 @@ class ImportGuard {
 
 		$name = self::get_option_base_name( $option_key );
 
-		// Option names are plain ASCII. Everything else is refused, because the database
-		// compares the option names case-insensitively and, depending on its collation,
-		// ignores accents and control characters. Such a name could address a reserved row.
+		// Only plain ASCII option names are imported.
 		if ( '' === $name || ! preg_match( '/^[\x20-\x7e]+$/', $name ) ) {
 			return true;
 		}
@@ -164,8 +156,7 @@ class ImportGuard {
 	/**
 	 * Can this meta key be written by the content import file?
 	 *
-	 * The refused keys are WordPress internals: caches that are printed as they are stored,
-	 * file paths that are deleted together with the post and the importer's own markers.
+	 * The refused keys are used internally by WordPress and by the importer.
 	 *
 	 * @since 3.4.2
 	 *
@@ -200,10 +191,9 @@ class ImportGuard {
 	}
 
 	/**
-	 * Is the raw meta value safe to be unserialized by the content importer?
+	 * Can this raw meta value be imported by the content importer?
 	 *
-	 * The content importer unserializes the meta values. Only values made of scalars,
-	 * arrays and `stdClass` objects are let through.
+	 * Only values made of scalars, arrays and `stdClass` objects are imported.
 	 *
 	 * @since 3.4.2
 	 *
@@ -225,8 +215,7 @@ class ImportGuard {
 	/**
 	 * Does the value hold an object that is not a plain `stdClass` object?
 	 *
-	 * This includes the `__PHP_Incomplete_Class` placeholders that `unserialize()` creates
-	 * for refused classes. PHP stores them back under their original class name.
+	 * This includes the `__PHP_Incomplete_Class` placeholders that `unserialize()` creates.
 	 *
 	 * @since 3.4.2
 	 *
@@ -311,8 +300,8 @@ class ImportGuard {
 	/**
 	 * Create the signature for the import state.
 	 *
-	 * The import state is stored in a transient between the AJAX calls. The signature proves
-	 * that the state was written by this plugin, and not planted in the database.
+	 * The import state is stored in a transient between the AJAX calls. The signature is
+	 * checked when the state is read back.
 	 *
 	 * @since 3.4.2
 	 *
@@ -351,8 +340,7 @@ class ImportGuard {
 	/**
 	 * Can the plugin write its log and import files to this path?
 	 *
-	 * The plugin only writes logs and downloaded import files (txt, xml, json, dat). It never
-	 * needs to write through a stream wrapper, to a hidden file or to a script.
+	 * The plugin only writes logs and downloaded import files (txt, xml, json, dat).
 	 *
 	 * @since 3.4.2
 	 *
@@ -380,12 +368,12 @@ class ImportGuard {
 			return false;
 		}
 
-		// Check all extensions, not only the last one (file.php.txt).
+		// Check all extensions, not only the last one.
 		$extensions = explode( '.', $file_name );
 		array_shift( $extensions );
 
 		foreach ( $extensions as $extension ) {
-			// Only the leading letters and numbers count (file.php::$DATA, "file.php ").
+			// Only the leading letters and numbers of the extension count.
 			$extension = preg_replace( '/[^a-z0-9].*$/', '', $extension );
 
 			if ( preg_match( '/^(?:php\d*|phtml?|pht|phps|phar|shtml|cgi|pl|py|rb|sh|bash|asp|aspx|jsp|htaccess|htpasswd|ini)$/', $extension ) ) {
@@ -591,7 +579,7 @@ class ImportGuard {
 	 */
 	private static function get_reserved_option_prefixes() {
 		return array(
-			// Cached data, including the state of this plugin and the WordPress update data.
+			// Cached data (transients).
 			'_transient_',
 			'_site_transient_',
 			// Theme mods are imported from the `mods` part of the import file.

@@ -168,8 +168,7 @@ class WXRImporter extends \AwesomeMotive\WPContentImporter2\WXRImporter {
 	 * Process and import post meta items.
 	 *
 	 * The featured image of the post is stored as the attachment ID from the site the
-	 * demo was exported from. That ID can belong to any attachment on this site, or to
-	 * one that will be uploaded later, so it is not kept as it is.
+	 * demo was exported from, so it is set to the ID of the imported attachment.
 	 *
 	 * @since 3.4.2
 	 *
@@ -192,7 +191,7 @@ class WXRImporter extends \AwesomeMotive\WPContentImporter2\WXRImporter {
 				// The attachment was already imported.
 				update_post_meta( $post_id, '_thumbnail_id', (int) $this->mapping['post'][ $original_id ] );
 			} elseif ( $original_id > 0 && 'attachment' === get_post_type( $original_id ) && ImportGuard::is_publicly_viewable_post( $original_id ) ) {
-				// Not imported (yet). Keep the ID only if it is an attachment that visitors can see anyway.
+				// Not imported (yet). Keep the ID, if it is a publicly viewable attachment.
 				update_post_meta( $post_id, '_thumbnail_id', $original_id );
 			}
 		}
@@ -204,10 +203,10 @@ class WXRImporter extends \AwesomeMotive\WPContentImporter2\WXRImporter {
 	 * Attempt to create a new menu item from import data.
 	 *
 	 * A menu item can point to a post or a term that was not imported (yet). In that case
-	 * the menu item holds the ID from the site the demo was exported from, which can
-	 * belong to any post or term on this site. The ID is only kept if visitors can see
-	 * that post or term anyway, otherwise the menu item is made invalid. The importer sets
-	 * the correct ID at the end of the import, if the post or term is imported later.
+	 * the menu item holds the ID from the site the demo was exported from. The ID is only
+	 * kept if it belongs to a publicly viewable post or term, otherwise the menu item is
+	 * marked as invalid. The importer sets the correct ID at the end of the import, if the
+	 * post or term is imported later.
 	 *
 	 * @since 3.4.2
 	 *
