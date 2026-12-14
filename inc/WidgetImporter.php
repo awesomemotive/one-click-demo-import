@@ -197,6 +197,11 @@ class WidgetImporter {
 				// Do before identical check because changes may make it identical to end result (such as URL replacements).
 				$widget = Helpers::apply_filters( 'ocdi/widget_settings_array', $widget );
 
+				// Widget settings are stored as arrays. Convert again, if the filter above introduced any objects.
+				if ( ImportGuard::contains_object( $widget ) ) {
+					$widget = json_decode( wp_json_encode( $widget ), true );
+				}
+
 				/**
 				 * Filter whether or not to sanitize the widget on import.
 				 *

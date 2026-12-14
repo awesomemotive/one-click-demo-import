@@ -2,9 +2,9 @@
 **Contributors:** ocdi, smub, jaredatch, capuderg
 **Tags:** import, content, demo, data, widgets, settings, redux, theme options
 **Requires at least:** 5.5
-**Tested up to:** 6.9
+**Tested up to:** 7.2
 **Requires PHP:** 7.4
-**Stable tag:** 3.4.1
+**Stable tag:** 3.4.2
 **License:** GPLv3 or later
 
 Import your demo content, widgets and theme settings with one click. Theme authors! Enable simple theme demo import for your users.
@@ -366,6 +366,12 @@ Please visit this [docs page](https://github.com/awesomemotive/one-click-demo-im
 
 
 ## Changelog ##
+
+### 3.4.2 ###
+
+* Changed: Improved the import process.
+* Added: New filters.
+* Fixed: the additional arguments of the `ocdi/widget_should_sanitize` filter were not passed to the filter callbacks.
 
 ### 3.4.1 ###
 *Release Date - 22th April 2026*

@@ -511,19 +511,23 @@ class OneClickDemoImport {
 	 * @return boolean
 	 */
 	private function use_existing_importer_data() {
-		if ( $data = get_transient( 'ocdi_importer_data' ) ) {
-			$this->frontend_error_messages = empty( $data['frontend_error_messages'] ) ? array() : $data['frontend_error_messages'];
-			$this->log_file_path           = empty( $data['log_file_path'] ) ? '' : $data['log_file_path'];
-			$this->selected_index          = empty( $data['selected_index'] ) ? 0 : $data['selected_index'];
-			$this->selected_import_files   = empty( $data['selected_import_files'] ) ? array() : $data['selected_import_files'];
-			$this->import_files            = empty( $data['import_files'] ) ? array() : $data['import_files'];
-			$this->before_import_executed  = empty( $data['before_import_executed'] ) ? false : $data['before_import_executed'];
-			$this->imported_terms          = empty( $data['imported_terms'] ) ? [] : $data['imported_terms'];
-			$this->importer->set_importer_data( $data );
+		// Only the data that was saved by this plugin is used (the data signature is verified).
+		$data = Helpers::get_ocdi_import_data_transient();
 
-			return true;
+		if ( empty( $data ) ) {
+			return false;
 		}
-		return false;
+
+		$this->frontend_error_messages = ( empty( $data['frontend_error_messages'] ) || ! is_array( $data['frontend_error_messages'] ) ) ? array() : $data['frontend_error_messages'];
+		$this->log_file_path           = ( empty( $data['log_file_path'] ) || ! is_string( $data['log_file_path'] ) ) ? '' : $data['log_file_path'];
+		$this->selected_index          = empty( $data['selected_index'] ) ? 0 : absint( $data['selected_index'] );
+		$this->selected_import_files   = ( empty( $data['selected_import_files'] ) || ! is_array( $data['selected_import_files'] ) ) ? array() : $data['selected_import_files'];
+		$this->import_files            = ( empty( $data['import_files'] ) || ! is_array( $data['import_files'] ) ) ? array() : $data['import_files'];
+		$this->before_import_executed  = ! empty( $data['before_import_executed'] );
+		$this->imported_terms          = ( empty( $data['imported_terms'] ) || ! is_array( $data['imported_terms'] ) ) ? [] : $data['imported_terms'];
+		$this->importer->set_importer_data( $data );
+
+		return true;
 	}
 
 

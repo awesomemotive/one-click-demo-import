@@ -205,6 +205,11 @@ class Helpers {
 	 * @return string|WP_Error path to the saved file or WP_Error object with error message.
 	 */
 	public static function write_to_file( $content, $file_path ) {
+		// Check the file path before writing.
+		if ( ! ImportGuard::is_safe_write_path( $file_path ) ) {
+			return self::get_unsafe_file_path_error();
+		}
+
 		// Verify WP file-system credentials.
 		$verified_credentials = self::check_wp_filesystem_credentials();
 
@@ -221,7 +226,7 @@ class Helpers {
 				sprintf( /* translators: %1$s - br HTML tag, %2$s - file path */
 					__( 'An error occurred while writing file to your server! Tried to write a file to: %1$s%2$s.', 'one-click-demo-import' ),
 					'<br>',
-					$file_path
+					esc_html( self::get_path_for_log( $file_path ) )
 				)
 			);
 		}
@@ -234,12 +239,19 @@ class Helpers {
 	/**
 	 * Append content to the file.
 	 *
+	 * @since 3.4.2 Added a file path check.
+	 *
 	 * @param string $content content to be saved to the file.
 	 * @param string $file_path file path where the content should be saved.
 	 * @param string $separator_text separates the existing content of the file with the new content.
 	 * @return boolean|WP_Error, path to the saved file or WP_Error object with error message.
 	 */
 	public static function append_to_file( $content, $file_path, $separator_text = '' ) {
+		// Check the file path before writing.
+		if ( ! ImportGuard::is_safe_write_path( $file_path ) ) {
+			return self::get_unsafe_file_path_error();
+		}
+
 		// Verify WP file-system credentials.
 		$verified_credentials = self::check_wp_filesystem_credentials();
 
@@ -264,7 +276,7 @@ class Helpers {
 				sprintf( /* translators: %1$s - br HTML tag, %2$s - file path */
 					__( 'An error occurred while writing file to your server! Tried to write a file to: %1$s%2$s.', 'one-click-demo-import' ),
 					'<br>',
-					$file_path
+					esc_html( self::get_path_for_log( $file_path ) )
 				)
 			);
 		}
@@ -298,13 +310,61 @@ class Helpers {
 				sprintf( /* translators: %1$s - br HTML tag, %2$s - file path */
 					__( 'An error occurred while reading a file from your server! Tried reading file from path: %1$s%2$s.', 'one-click-demo-import' ),
 					'<br>',
-					$file_path
+					esc_html( self::get_path_for_log( $file_path ) )
 				)
 			);
 		}
 
 		// Return the file data.
 		return $data;
+	}
+
+
+	/**
+	 * Get the error for a file path the plugin refuses to write to.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @return \WP_Error
+	 */
+	private static function get_unsafe_file_path_error() {
+		return new \WP_Error(
+			'unsafe_file_path',
+			esc_html__( 'The file was not written, because its path or file type is not allowed.', 'one-click-demo-import' )
+		);
+	}
+
+
+	/**
+	 * Get the short form of a file path, for the log file and for messages.
+	 *
+	 * The path is made relative to the WordPress root or the content directory.
+	 * Only the file name is used for any other location.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @param string $file_path Absolute file path.
+	 *
+	 * @return string
+	 */
+	public static function get_path_for_log( $file_path ) {
+		if ( ! is_string( $file_path ) || '' === $file_path ) {
+			return '';
+		}
+
+		$file_path = wp_normalize_path( $file_path );
+		$roots     = array(
+			trailingslashit( wp_normalize_path( ABSPATH ) )        => '',
+			trailingslashit( wp_normalize_path( WP_CONTENT_DIR ) ) => trailingslashit( wp_basename( WP_CONTENT_DIR ) ),
+		);
+
+		foreach ( $roots as $root => $replacement ) {
+			if ( 0 === strpos( $file_path, $root ) ) {
+				return $replacement . substr( $file_path, strlen( $root ) );
+			}
+		}
+
+		return wp_basename( $file_path );
 	}
 
 
@@ -355,13 +415,15 @@ class Helpers {
 	/**
 	 * Get log file path
 	 *
+	 * @since 3.4.2 Added a unique part to the file name.
+	 *
 	 * @return string, path to the log file
 	 */
 	public static function get_log_path() {
 		$upload_dir  = wp_upload_dir();
 		$upload_path = self::apply_filters( 'ocdi/upload_file_path', trailingslashit( $upload_dir['path'] ) );
 
-		$log_path = $upload_path . self::apply_filters( 'ocdi/log_file_prefix', 'log_file_' ) . self::$demo_import_start_time . self::apply_filters( 'ocdi/log_file_suffix_and_file_extension', '.txt' );
+		$log_path = $upload_path . self::apply_filters( 'ocdi/log_file_prefix', 'log_file_' ) . self::$demo_import_start_time . '__' . strtolower( wp_generate_password( 12, false ) ) . self::apply_filters( 'ocdi/log_file_suffix_and_file_extension', '.txt' );
 
 		self::register_file_as_media_attachment( $log_path );
 
@@ -371,6 +433,8 @@ class Helpers {
 
 	/**
 	 * Register file as attachment to the Media page.
+	 *
+	 * @since 3.4.2 Changed the post status of the attachment.
 	 *
 	 * @param string $log_path log file path.
 	 * @return void
@@ -386,7 +450,7 @@ class Helpers {
 			'post_mime_type' => $filetype['type'],
 			'post_title'     => self::apply_filters( 'ocdi/attachment_prefix', esc_html__( 'One Click Demo Import - ', 'one-click-demo-import' ) ) . preg_replace( '/\.[^.]+$/', '', basename( $log_path ) ),
 			'post_content'   => '',
-			'post_status'    => 'inherit',
+			'post_status'    => 'private',
 		);
 
 		// Insert the file as attachment in Media page.
@@ -586,7 +650,7 @@ class Helpers {
 
 		if ( ! empty( $selected_import_files['redux'] ) ) {
 			$redux_file_string = array_reduce( $selected_import_files['redux'], function( $string, $item ) {
-				return sprintf( '%1$s%2$s -> %3$s %4$s', $string, $item['option_name'], $item['file_path'], PHP_EOL );
+				return sprintf( '%1$s%2$s -> %3$s %4$s', $string, $item['option_name'], self::get_path_for_log( $item['file_path'] ), PHP_EOL );
 			}, '' );
 		}
 
@@ -599,9 +663,9 @@ class Helpers {
 			__( 'Files info:%1$sSite URL = %2$s%1$sData file = %3$s%1$sWidget file = %4$s%1$sCustomizer file = %5$s%1$sRedux files:%1$s%6$s', 'one-click-demo-import' ),
 			PHP_EOL,
 			get_site_url(),
-			empty( $selected_import_files['content'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : $selected_import_files['content'],
-			empty( $selected_import_files['widgets'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : $selected_import_files['widgets'],
-			empty( $selected_import_files['customizer'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : $selected_import_files['customizer'],
+			empty( $selected_import_files['content'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : self::get_path_for_log( $selected_import_files['content'] ),
+			empty( $selected_import_files['widgets'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : self::get_path_for_log( $selected_import_files['widgets'] ),
+			empty( $selected_import_files['customizer'] ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : self::get_path_for_log( $selected_import_files['customizer'] ),
 			empty( $redux_file_string ) ? esc_html__( 'not defined!', 'one-click-demo-import' ) : $redux_file_string
 		);
 	}
@@ -687,10 +751,44 @@ class Helpers {
 	/**
 	 * Set the OCDI transient with the current importer data.
 	 *
+	 * @since 3.4.2 The data is signed, so it can be verified when it is read back.
+	 *
 	 * @param array $data Data to be saved to the transient.
 	 */
 	public static function set_ocdi_import_data_transient( $data ) {
+		$data = is_array( $data ) ? $data : array();
+
+		$data[ ImportGuard::STATE_SIGNATURE_KEY ] = ImportGuard::sign_import_state( $data );
+
 		set_transient( 'ocdi_importer_data', $data, 0.1 * HOUR_IN_SECONDS );
+	}
+
+
+	/**
+	 * Get the current importer data from the OCDI transient.
+	 *
+	 * The data is only returned if its signature is valid.
+	 *
+	 * @since 3.4.2
+	 *
+	 * @return array|false The importer data or false, if there is none or its signature is not valid.
+	 */
+	public static function get_ocdi_import_data_transient() {
+		$data = get_transient( 'ocdi_importer_data' );
+
+		if ( empty( $data ) ) {
+			return false;
+		}
+
+		if ( ! ImportGuard::is_import_state_authentic( $data ) ) {
+			delete_transient( 'ocdi_importer_data' );
+
+			return false;
+		}
+
+		unset( $data[ ImportGuard::STATE_SIGNATURE_KEY ] );
+
+		return $data;
 	}
 
 
@@ -700,19 +798,23 @@ class Helpers {
 	 * but we needed to make sure backwards compatibility is in place.
 	 * This method should be used for all apply_filters calls.
 	 *
+	 * @since 3.4.2 Added the `$args` parameter, so the additional filter arguments are passed on.
+	 *
 	 * @param string $hook         The filter hook name.
 	 * @param mixed  $default_data The default filter data.
+	 * @param mixed  ...$args      Optional. Additional arguments which are passed on to the
+	 *                             functions hooked to the filter.
 	 *
 	 * @return mixed|void
 	 */
-	public static function apply_filters( $hook, $default_data ) {
-		$new_data = apply_filters( $hook, $default_data );
+	public static function apply_filters( $hook, $default_data, ...$args ) {
+		$new_data = apply_filters( $hook, $default_data, ...$args );
 
 		if ( $new_data !== $default_data ) {
 			return $new_data;
 		}
 
-		$old_data = apply_filters( "pt-$hook", $default_data );
+		$old_data = apply_filters( "pt-$hook", $default_data, ...$args );
 
 		if ( $old_data !== $default_data ) {
 			return $old_data;
