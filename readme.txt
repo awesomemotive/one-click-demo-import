@@ -359,7 +359,7 @@ Please visit this [docs page](https://github.com/awesomemotive/one-click-demo-im
 
 == Changelog ==
 
-= 3.4.2 =
+= 3.4.2 - 14th December 2026 =
 * Changed: Improved the import process.
 * Added: New filters.
 * Fixed: the additional arguments of the `ocdi/widget_should_sanitize` filter were not passed to the filter callbacks.

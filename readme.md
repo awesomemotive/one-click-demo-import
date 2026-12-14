@@ -368,6 +368,7 @@ Please visit this [docs page](https://github.com/awesomemotive/one-click-demo-im
 ## Changelog ##
 
 ### 3.4.2 ###
+*Release Date - 14th December 2026*
 
 * Changed: Improved the import process.
 * Added: New filters.
